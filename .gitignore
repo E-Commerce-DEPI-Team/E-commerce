@@ -28,3 +28,10 @@ dbt_project/.user.yml
 dbt_project/target/
 dbt_project/logs/
 dbt_project/dbt_packages/
+
+# Local backups and generated data
+*.backup
+*.bak
+data/raw/**/*.csv
+
+*_backup.py
