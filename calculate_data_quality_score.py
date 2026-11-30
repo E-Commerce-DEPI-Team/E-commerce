@@ -1,6 +1,7 @@
 
-import pandas as pd
 from pathlib import Path
+
+import pandas as pd
 
 BASE = Path("data/staging")
 
@@ -384,7 +385,7 @@ unique_delivered_orders = int(
     ].nunique()
 )
 
-affected_products = int(len(product_details))
+affected_products = len(product_details)
 
 score_rows.append({
     "dimension": "Completeness",

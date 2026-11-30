@@ -1,6 +1,7 @@
 
-import pandas as pd
 from pathlib import Path
+
+import pandas as pd
 
 RAW_FILE = Path("data/raw/olist_orders_dataset.csv")
 STAGING_FILE = Path("data/staging/olist_orders_staging.csv")

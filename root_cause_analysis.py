@@ -1,6 +1,7 @@
 
-import pandas as pd
 from pathlib import Path
+
+import pandas as pd
 
 print("=" * 65)
 print("ROOT CAUSE ANALYSIS")

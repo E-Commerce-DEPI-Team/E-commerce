@@ -1,5 +1,7 @@
 from pathlib import Path
+
 import pandas as pd
+
 
 def test_category_translation_quality():
     file_path = Path("data/staging/olist_category_translation_staging.csv")

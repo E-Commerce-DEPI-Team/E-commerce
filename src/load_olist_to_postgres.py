@@ -1,4 +1,5 @@
 ﻿import csv
+import logging
 import os
 import sys
 from pathlib import Path
@@ -6,6 +7,7 @@ from pathlib import Path
 import psycopg2
 from psycopg2 import sql
 
+logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DIR = BASE_DIR / "data" / "raw"
@@ -221,9 +223,10 @@ def main():
         connection.close()
 
 
+
 if __name__ == "__main__":
     try:
         main()
-    except Exception as error:
-        print(f"\nERROR: {error}")
+    except Exception:
+        logger.exception("OLIST POSTGRESQL LOADER FAILED")
         sys.exit(1)
