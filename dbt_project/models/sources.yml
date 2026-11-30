@@ -1,0 +1,17 @@
+﻿version: 2
+
+sources:
+  - name: olist_staging
+    description: "Cleaned and validated Olist staging tables"
+    schema: staging
+
+    tables:
+      - name: customers
+      - name: geolocation
+      - name: orders
+      - name: order_items
+      - name: order_payments
+      - name: order_reviews
+      - name: products
+      - name: sellers
+      - name: category_translation
