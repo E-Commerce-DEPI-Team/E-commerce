@@ -34,7 +34,7 @@ jobs:
       - name: Pytest (skipped if no tests yet)
         run: |
           if [ -d tests ]; then
-            pytest -q
+            pytest -q tests/
           else
             echo "No tests/ folder yet, skipping"
           fi
