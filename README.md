@@ -159,6 +159,11 @@ Latest successful pipeline execution:
 
 The two dbt warnings represent known business rule exceptions, not pipeline execution failures.
 
+- 166 orders have a carrier date earlier than the purchase date.
+- 23 orders have a delivered date earlier than the carrier date.
+- These exceptions were identified in the source data and retained without automatic correction.
+- Both checks are configured as warnings so they remain visible without failing the pipeline.
+
 ## Data Quality Findings
 
 ### Quality Scorecard
@@ -192,37 +197,37 @@ These findings are documented for review. They are not automatically corrected o
 
 ```text
 E-commerce/
-│
-├── data/
-│   ├── raw/
-│   └── staging/
-│
-├── src/
-│   ├── load_olist_to_postgres.py
-│   ├── prepare_olist_staging.py
-│   ├── extract_world_bank.py
-│   ├── transform_world_bank.py
-│   └── exploration and investigation scripts
-│
-├── tests/
-│   ├── test_data_quality.py
-│   ├── test_missing_values.py
-│   └── test_row_counts.py
-│
-├── dbt_project/
-│   ├── models/
-│   │   ├── sources.yml
-│   │   └── staging/
-│   ├── tests/
-│   ├── dbt_project.yml
-│   └── profiles.yml
-│
-├── logs/
-├── run_pipeline.py
-├── requirements.txt
-├── .env.example
-├── .gitignore
-└── README.md
+|
++-- data/
+|   +-- raw/
+|   +-- staging/
+|
++-- src/
+|   +-- load_olist_to_postgres.py
+|   +-- prepare_olist_staging.py
+|   +-- extract_world_bank.py
+|   +-- transform_world_bank.py
+|   +-- exploration and investigation scripts
+|
++-- tests/
+|   +-- test_data_quality.py
+|   +-- test_missing_values.py
+|   +-- test_row_counts.py
+|
++-- dbt_project/
+|   +-- models/
+|   |   +-- sources.yml
+|   |   +-- staging/
+|   +-- tests/
+|   +-- dbt_project.yml
+|   +-- profiles.yml
+|
++-- logs/
++-- run_pipeline.py
++-- requirements.txt
++-- .env.example
++-- .gitignore
++-- README.md
 ```
 
 ## Setup
