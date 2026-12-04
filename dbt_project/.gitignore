@@ -1,0 +1,17 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+variables and credentials
+.env
+.env.*
+profiles.yml
+enerated files
+target/
+dbt_packages/
+logs/
+*.log
+OS files
+.idea/
+.DS_Store
+Thumbs.db

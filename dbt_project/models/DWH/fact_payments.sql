@@ -20,10 +20,8 @@ WITH payment_rows AS (
     INNER JOIN {{ ref('stg_orders') }} AS o
         ON p.order_id = o.order_id
     {% if is_incremental() %}
-    WHERE o.order_purchase_timestamp >= (
-        SELECT COALESCE(MAX(order_purchase_timestamp), TIMESTAMP '1900-01-01')
-        FROM {{ this }}
-    ) - ({{ var('incremental_lookback_days', 30) }} * INTERVAL '1 day')
+    WHERE o.order_purchase_timestamp >= (SELECT COALESCE(MAX(order_purchase_timestamp), CAST('1900-01-01' AS timestamp(0))) FROM {{ this }})
+        - ({{ var('incremental_lookback_days', 30) }} * INTERVAL '1 day')
     {% endif %}
 )
 SELECT
