@@ -178,3 +178,74 @@ Init SQL scripts only run when the DWH volume is empty, so after changing `docke
 
 ### CI
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and on pushes to `main`: ruff lint, pytest (when `tests/` exists), `dbt parse`, and a Docker image build.
+
+## Loading Data and Running dbt
+
+Start the platform first (see **Running the Platform with Docker**), then follow these steps.
+
+### 1. Get the CSV files
+The Olist CSV files are not in this repository. Copy them from the shared `Olist_Data_Sharing` folder:
+
+```text
+data/raw/      9 original Olist files (olist_*_dataset.csv + product_category_name_translation.csv)
+data/staging/  9 prepared files (olist_*_staging.csv, produced by src/prepare_olist_staging.py)
+```
+
+### 2. Load the data into PostgreSQL
+```bash
+docker exec -u airflow olist_airflow_scheduler python /opt/airflow/src/load_olist_to_postgres.py
+```
+Expected last line: `ALL TABLES LOADED SUCCESSFULLY`. The loader creates 9 tables in `raw` and 9 in `staging`.
+
+> Note: `src/load_olist_to_postgres.py` is part of the data-quality pull request (#8). Until it is merged into `main`, get it with:
+> `git fetch origin pull/8/head:pr8` then `git checkout pr8 -- src/load_olist_to_postgres.py`
+> and remove it afterwards with `git rm -f src/load_olist_to_postgres.py`.
+
+### 3. Run dbt
+```bash
+docker exec -u airflow -w /opt/airflow/dbt_project olist_airflow_scheduler dbt deps
+docker exec -u airflow -w /opt/airflow/dbt_project olist_airflow_scheduler dbt run
+docker exec -u airflow -w /opt/airflow/dbt_project olist_airflow_scheduler dbt test
+```
+`dbt deps` is required once on every fresh clone because `dbt_packages/` is not committed.
+Expected result: 19 models built and 117 tests passed.
+
+### Where the data lives
+
+| Schema | Content | Created by |
+|---|---|---|
+| `raw` | Original Olist CSVs, loaded as text | loader |
+| `staging` | Prepared tables from Person 1 + dbt views `stg_*` | loader + dbt |
+| `analytics` | Star schema: `dim_*` and `fact_*` tables | dbt |
+| `core` | Empty, not used | init script |
+
+Star schema tables: `dim_customer`, `dim_date`, `dim_product`, `dim_seller`, `dim_order_status`, `dim_payment_type`, `fact_orders`, `fact_sales`, `fact_payments`, `fact_reviews`.
+
+Quick check:
+```bash
+docker exec olist_dwh psql -U olist_user -d olist_dwh -c "SELECT COUNT(*) FROM analytics.fact_orders;"
+```
+This should return 99441.
+
+### Incremental models
+The four `fact_*` models are incremental: each run reprocesses the last 30 days (`incremental_lookback_days`) and replaces those rows, so running dbt twice does not duplicate data. To rebuild everything from scratch:
+```bash
+docker exec -u airflow -w /opt/airflow/dbt_project olist_airflow_scheduler dbt run --full-refresh
+```
+
+### Full reset
+```bash
+docker compose down -v
+docker compose up -d
+```
+`-v` deletes all database data, so repeat steps 2 and 3 afterwards.
+
+### Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `executable file not found: dbt` | Add `-u airflow` to the `docker exec` command |
+| `relation "staging.orders" does not exist` | Run the loader (step 2) before dbt |
+| Loader: `Column mismatch in ...` | A table was created by hand with different columns. Drop it, or run `docker compose down -v` |
+| Loader: `Missing staging...` | A CSV is missing or misnamed in `data/raw` or `data/staging` |
+| `Compilation Error ... dbt_utils` | Run `dbt deps` |
