@@ -1,4 +1,4 @@
-olist:
+olist_dbt:
   target: dev
   outputs:
     dev:
