@@ -1,0 +1,10 @@
+table,raw_rows,staging_rows,missing_values,missing_key_rows,duplicate_key_rows,exact_duplicate_rows,invalid_review_scores
+customers,99441,99441,0,0,0,0,0
+orders,99441,99441,4908,0,0,0,0
+order_items,112650,112650,0,0,0,0,0
+order_payments,103886,103886,0,0,0,0,0
+order_reviews,99224,99224,145932,0,0,0,0
+products,32951,32951,2448,0,0,0,0
+sellers,3095,3095,0,0,0,0,0
+geolocation,1000163,1000163,0,0,0,261831,0
+category_translation,71,71,0,0,0,0,0

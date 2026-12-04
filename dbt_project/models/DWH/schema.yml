@@ -95,6 +95,36 @@ models:
               arguments:
                 to: ref('dim_date')
                 field: date_key
+      - name: approved_date_key
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: delivered_carrier_date_key
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: delivered_customer_date_key
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: estimated_delivery_date_key
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: shipping_limit_date_key
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
       - name: item_total_amount
         tests: [not_null]
     tests:
@@ -173,6 +203,18 @@ models:
               arguments:
                 to: ref('dim_customer')
                 field: customer_id
+      - name: order_status
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_order_status')
+                field: order_status
+      - name: purchase_date_key
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
       - name: payment_value
         tests: [not_null]
     tests:
@@ -186,11 +228,39 @@ models:
     description: "Reviews fact. Grain: one row per review_id + order_id."
     columns:
       - name: review_id
-        tests:
-          - not_null
+        tests: [not_null]
       - name: order_id
+        tests: [not_null]
+      - name: customer_id
         tests:
-          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_id
+      - name: order_status
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_order_status')
+                field: order_status
+      - name: purchase_date_key
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: review_date_key
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: review_answer_date_key
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
       - name: review_score
         tests:
           - not_null

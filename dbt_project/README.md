@@ -1,11 +1,10 @@
 # Olist Data Warehouse – Data Modeling & Transformation
 
-A SQL Server data warehouse project built with **dbt** to transform the Brazilian E-Commerce Public Dataset (Olist) into an analytics-ready dimensional model.
+A PostgreSQL data warehouse project built with **dbt** to transform the Brazilian E-Commerce Public Dataset (Olist) into an analytics-ready dimensional model.
 
-The project separates the source database from the analytical warehouse:
+The project uses a single PostgreSQL database with separate schemas for source, staging, and analytics. The former `OlistDB` / `DataWareHouse` separation is implemented using schemas within one database.
 
-- **Source database:** `OlistDB`
-- **Data warehouse database:** `DataWareHouse`
+- **Database:** `datawarehouse`
 - **Source schema:** `dbo`
 - **Staging schema:** `staging`
 - **Analytics schema:** `analytics`
@@ -14,9 +13,9 @@ The project separates the source database from the analytical warehouse:
 
 This project implements the data modeling and transformation layer of an Olist analytics solution.
 
-It uses dbt and SQL Server to:
+It uses dbt and PostgreSQL to:
 
-- Read prepared source tables from SQL Server.
+- Read prepared source tables from PostgreSQL.
 - Build staging views to standardize and prepare source data.
 - Create reusable dimension tables.
 - Build fact tables at clearly defined business grains.
@@ -33,46 +32,46 @@ The data flow is:
                   Olist Source Data
                          |
                          v
-               SQL Server: OlistDB
-                        dbo
+             PostgreSQL: datawarehouse
+                   schema dbo
                          |
                          v
-                  dbt Source Models
+                 dbt Source Definitions
                          |
                          v
                   Staging Views (9)
-               DataWareHouse.staging
+               datawarehouse.staging
                          |
                          v
-              Dimension Tables (6)
+                Dimension Tables (6)
                          |
                          v
-                  Fact Tables (4)
+                   Fact Tables (4)
                          |
                          v
                 Analytics-ready DWH
-              DataWareHouse.analytics
+              datawarehouse.analytics
 ```
 
 **Database responsibilities**
 
 | Database | Schema | Responsibility |
 |---|---|---|
-| OlistDB | dbo | Prepared source and staging tables |
-| DataWareHouse | staging | dbt staging views |
-| DataWareHouse | analytics | Dimension and fact tables |
+| datawarehouse | dbo | Prepared source tables |
+| datawarehouse | staging | dbt staging views |
+| datawarehouse | analytics | Dimension and fact tables |
 
-The dbt source definitions reference `OlistDB.dbo`, while dbt materializes its staging models in `DataWareHouse.staging` and its dimensional models in `DataWareHouse.analytics`.
+The dbt source definitions reference the `dbo` schema. dbt materializes staging models in `staging` and dimensional models in `analytics`, all within the same PostgreSQL database.
 
 ## 3. Technology Stack
 
-- **Database:** Microsoft SQL Server
-- **Transformation:** dbt Core
-- **Adapter:** dbt-sqlserver
+- **Database:** PostgreSQL
+- **Transformation:** dbt Core 1.12.8
+- **Adapter:** dbt-postgres 1.11.0
 - **Package management:** uv
-- **Python:** Python 3.14
-- **SQL connectivity:** ODBC Driver for SQL Server
-- **Additional dbt package:** dbt_utils
+- **Python:** Python 3.14.2
+- **SQL connectivity:** psycopg2
+- **Additional dbt package:** dbt_utils 1.3.0
 
 ## 4. Repository Structure
 
@@ -119,16 +118,10 @@ DBT/
 ├── snapshots/
 │   └── .gitkeep
 ├── tests/
-│   ├── fact_orders_unique_grain.sql
-│   ├── fact_payments_unique_grain.sql
-│   ├── fact_reviews_unique_grain.sql
 │   ├── fact_sales_non_negative_amounts.sql
-│   ├── fact_sales_unique_grain.sql
 │   ├── order_items_have_parent_order.sql
 │   ├── payments_have_parent_order.sql
 │   └── reviews_have_parent_order.sql
-├── .vscode/
-│   └── settings.json
 ├── .gitignore
 ├── dbt_project.yml
 ├── package-lock.yml
@@ -142,7 +135,7 @@ DBT/
 
 ## 5. Source Data
 
-The project uses nine prepared Olist source tables in `OlistDB.dbo`.
+The project uses nine prepared Olist source tables in the `dbo` schema.
 
 | Source table | Description |
 |---|---|
@@ -156,7 +149,22 @@ The project uses nine prepared Olist source tables in `OlistDB.dbo`.
 | olist_geolocation_staging | Brazilian geolocation data |
 | olist_category_translation_staging | Product category translations |
 
-The source tables must be populated in SQL Server before running dbt.
+The source tables must be populated in PostgreSQL before running dbt. They can be created using `database/01_create_staging_schema_and_tables.sql`.
+
+The source data was loaded into PostgreSQL with the following row counts:
+
+| Source table | Rows |
+|---|---:|
+| olist_category_translation_staging | 71 |
+| olist_customers_staging | 99,441 |
+| olist_geolocation_staging | 1,000,163 |
+| olist_order_items_staging | 112,650 |
+| olist_order_payments_staging | 103,886 |
+| olist_order_reviews_staging | 99,224 |
+| olist_orders_staging | 99,441 |
+| olist_products_staging | 32,951 |
+| olist_sellers_staging | 3,095 |
+| **Total** | **1,550,922** |
 
 ## 6. Dimensional Data Model
 
@@ -171,7 +179,19 @@ The warehouse contains **six dimensions** and **four fact tables**.
 | dim_seller | Seller identifiers and attributes |
 | dim_order_status | Order status reference values |
 | dim_payment_type | Payment type reference values |
-| dim_date | Calendar attributes and date keys |
+| dim_date | Calendar attributes, date keys, and time-based analysis fields |
+
+The `dim_date` table includes:
+
+- Calendar year, quarter, and month.
+- Day of month, month name, and day name.
+- Year-month label for monthly grouping.
+- ISO week number and ISO year.
+- Weekend indicator.
+- Month start and end indicators.
+- Quarter start and end indicators.
+
+These attributes support daily, weekly, monthly, quarterly, and yearly analysis.
 
 ### 6.2 Fact Tables
 
@@ -195,7 +215,7 @@ The fact tables share dimensions where the business context requires them.
 | dim_payment_type | No | No | Yes | No |
 | dim_date | Yes | Yes | Yes | Yes |
 
-The `dim_date` dimension supports multiple date roles, such as purchase, approval, carrier handoff, delivery, and estimated delivery dates where applicable.
+The `dim_date` dimension supports multiple date roles, such as purchase, approval, carrier handoff, delivery, estimated delivery, and review-related dates where applicable.
 
 ## 7. Modeling and Transformation Decisions
 
@@ -218,49 +238,77 @@ Each fact table has a defined unique grain:
 
 The shared `dim_date` table provides reusable calendar attributes and supports multiple date relationships.
 
+It includes calendar and ISO week attributes, as well as month and quarter boundary indicators, to support flexible time-based reporting and analysis.
+
 ### Incremental Models
 
 The four fact tables use incremental materialization with configured unique keys and a 30-day lookback window.
+
+The incremental strategy uses `delete+insert` to update records matching the configured unique keys while processing the selected data window.
+
+The incremental models are configured with `on_schema_change='sync_all_columns'` to synchronize model columns when the schema changes.
 
 The incremental strategy is designed to process recent data changes without rebuilding the entire fact table on every run.
 
 **Incremental limitation:** Changes to records older than the configured lookback window, as well as source deletions, are not automatically guaranteed to be captured by a normal incremental run. A full refresh or a dedicated correction process may be required when historical corrections are needed.
 
+The incremental models have been configured, but a separate second-run incremental behavior test has not yet been documented.
+
 ## 8. Data Quality and Testing
 
-The project includes dbt tests for:
+The project uses dbt built-in tests, dbt_utils tests, and custom SQL tests to validate data quality, model integrity, and business rules.
 
-- Not-null constraints.
-- Unique keys.
-- Accepted values.
-- Relationships between fact and dimension tables.
-- Referential integrity.
-- Composite unique grains.
-- Business-specific validation rules.
+### Testing Coverage
 
-Custom tests are also used to validate fact table grain and business conditions.
+The project includes the following data quality checks:
 
-### Latest Build Validation
+- **Not Null Tests:** Ensure that essential fields do not contain missing values.
+- **Uniqueness Tests:** Validate that primary keys and business keys contain no duplicates.
+- **Composite Grain Tests:** Ensure that fact tables maintain their defined grain.
+- **Accepted Values Tests:** Validate predefined values such as review scores, payment types, and delivery status indicators.
+- **Relationship Tests:** Verify referential integrity between fact tables and dimension tables.
+- **Parent-Order Tests:** Ensure that order items, payments, and reviews are associated with existing orders.
+- **Business Rule Tests:** Validate that sales amounts, item prices, and freight values are non-negative.
 
-The final build was executed successfully against the separated warehouse schemas.
+### Model Execution Results
 
-| Validation | Result |
+The project models were executed successfully in two separate dbt runs.
+
+| Execution | Models | Result |
+|---|---:|---|
+| Staging models | 9 | PASS |
+| DWH models | 10 | PASS |
+| **Total models** | **19** | **PASS** |
+
+### Data Test Execution
+
+The final full dbt test execution was completed successfully after the latest model updates.
+
+Commands executed:
+
+```bash
+dbt parse
+dbt test
+```
+
+### Latest Testing Results
+
+| Metric | Result |
 |---|---:|
-| Models discovered | 19 |
-| Staging views | 9 |
-| Dimension tables | 6 |
-| Fact tables | 4 |
-| Data tests | 105 |
-| Total build operations | 124 |
-| Passed | 124 |
+| Total Data Tests | 113 |
+| Passed | 113 |
+| Failed | 0 |
 | Warnings | 0 |
-| Errors | 0 |
+| Skipped | 0 |
+| Execution Time | 6.69 seconds |
 
-**Build status:** Completed successfully.
+**Test Status:** All 113 data tests completed successfully.
+
+The results confirm that the tested data quality rules, model constraints, and relationships passed validation against the current dataset.
 
 ### Fact Grain Validation
 
-Duplicate checks were executed against the four fact tables in `DataWareHouse.analytics`.
+Duplicate checks were executed against the four fact tables in `datawarehouse.analytics`.
 
 | Fact table | Duplicate groups |
 |---|---:|
@@ -273,7 +321,7 @@ All four fact tables passed the duplicate-grain validation.
 
 ## 9. Warehouse Row Counts
 
-The following row counts were verified in `DataWareHouse.analytics`.
+The following row counts were verified in PostgreSQL in the `datawarehouse.analytics` schema.
 
 | Model | Rows |
 |---|---:|
@@ -287,125 +335,171 @@ The following row counts were verified in `DataWareHouse.analytics`.
 | fact_orders | 99,441 |
 | fact_payments | 103,886 |
 | fact_reviews | 99,224 |
+| **Total** | **552,015** |
 
 The warehouse contains 19 dbt models in total:
 
-- 9 staging views in `DataWareHouse.staging`.
-- 10 dimension and fact tables in `DataWareHouse.analytics`.
+- 9 staging views in `datawarehouse.staging`.
+- 10 dimension and fact tables in `datawarehouse.analytics`.
 
 ## 10. How to Run the Project
 
 ### Prerequisites
 
-- Windows
 - Python 3.14
-- uv
-- Microsoft SQL Server
-- SQL Server ODBC Driver
-- The nine prepared Olist source tables loaded into `OlistDB.dbo`
+- A configured Python virtual environment
+- PostgreSQL
+- dbt Core and dbt-postgres installed in the active environment
+- A database named `datawarehouse`
+- The nine prepared Olist source tables loaded into the `dbo` schema
+
+### Step 0: Create the Source Tables and Load the CSV Files
+
+Create the source tables using:
+
+```bash
+psql -U postgres -d datawarehouse -f database/01_create_staging_schema_and_tables.sql
+```
+
+Then load each CSV into its corresponding table using pgAdmin Import/Export or `\copy` in psql.
+
+Example:
+
+```text
+\copy dbo.olist_customers_staging FROM 'olist_customers_staging.csv' WITH (FORMAT csv, HEADER true)
+```
+
+Check the loaded row counts using:
+
+```bash
+psql -U postgres -d datawarehouse -f database/02_check_staging_row_counts.sql
+```
 
 ### Step 1: Configure the dbt Profile
 
 Copy `profiles.yml.example` to:
 
 ```text
-%USERPROFILE%\.dbt\profiles.yml
+%USERPROFILE%\.dbt\profiles.yml        (Windows)
+~/.dbt/profiles.yml                     (Linux / macOS)
 ```
 
-Configure the SQL Server connection using your local environment details.
+The profile must target the `datawarehouse` database.
 
-The profile must target the warehouse database:
+Example configuration:
 
 ```yaml
 olist_dbt:
   target: dev
   outputs:
     dev:
-      type: sqlserver
-      driver: 'ODBC Driver 18 for SQL Server'
-      server: YOUR_SQL_SERVER_HOST_OR_INSTANCE
-      port: 1433
-      database: DataWareHouse
+      type: postgres
+      host: localhost
+      port: 5432
+      dbname: datawarehouse
       schema: analytics
-      user: YOUR_SQL_USERNAME
-      password: YOUR_SQL_PASSWORD
-      encrypt: true
-      trust_cert: false
+      user: YOUR_POSTGRES_USERNAME
+      password: YOUR_POSTGRES_PASSWORD
       threads: 4
 ```
 
-Use the appropriate installed ODBC driver and SQL Server authentication settings for your environment.
+The PostgreSQL user needs permission to create and access the `staging` and `analytics` schemas and to access the `dbo` source schema.
 
 **Important:** Keep actual credentials in the local profile. Never commit real passwords or credentials to the repository.
 
-### Step 2: Install Project Dependencies
+### Step 2: Activate the Virtual Environment
 
-From the project directory:
+From the project directory, activate the configured virtual environment.
 
-```powershell
-uv sync
-```
-
-Install dbt packages:
+For Windows PowerShell:
 
 ```powershell
-uv run dbt deps
+.\.venv\Scripts\Activate.ps1
 ```
 
-### Step 3: Verify the Connection
+If the virtual environment is already active, continue to the next step.
+
+### Step 3: Install dbt Packages
+
+Run:
 
 ```powershell
-uv run dbt debug
+dbt deps
 ```
 
-Confirm that the target database is `DataWareHouse` and that the connection test succeeds.
+### Step 4: Verify the Connection
 
-### Step 4: Build Models and Run Tests
+Run:
 
 ```powershell
-uv run dbt build
+dbt debug
 ```
 
-This command builds the staging views in `staging`, the dimensions and facts in `analytics`, and runs the configured data tests.
+Confirm that the target database is `datawarehouse` and that the connection test succeeds.
+
+### Step 5: Build Models
+
+Run the staging models:
+
+```powershell
+dbt run --select path:models/staging
+```
+
+Run the dimensional warehouse models:
+
+```powershell
+dbt run --select path:models/DWH
+```
+
+Run the configured data tests:
+
+```powershell
+dbt test
+```
 
 ### Alternative: Run the Windows Batch File
 
-After configuring the profile and loading the source tables, run:
+After configuring the profile and loading the source tables, the project also includes:
 
 ```powershell
 .\RUN_ON_WINDOWS.bat
 ```
 
-The batch file executes the connection check, dependency installation, project parsing, and dbt build.
+Review the batch file before using it to confirm its commands and environment requirements.
 
 ## 11. Useful dbt Commands
 
 | Command | Purpose |
 |---|---|
-| `uv run dbt debug` | Verify project and database connection |
-| `uv run dbt deps` | Install dbt packages |
-| `uv run dbt parse` | Validate project parsing |
-| `uv run dbt run` | Build models without running tests |
-| `uv run dbt test` | Run data tests |
-| `uv run dbt build` | Build models and run tests |
-| `uv run dbt compile` | Compile SQL models |
+| `dbt debug` | Verify project and database connection |
+| `dbt deps` | Install dbt packages |
+| `dbt parse` | Validate project parsing |
+| `dbt run` | Build models without running tests |
+| `dbt test` | Run data tests |
+| `dbt build` | Build models and run tests |
+| `dbt compile` | Compile SQL models |
+| `dbt docs generate` | Generate dbt documentation |
+| `dbt docs serve` | Serve the generated documentation locally |
 
 To run only the fact models:
 
 ```powershell
-uv run dbt run --select fact_sales fact_orders fact_payments fact_reviews
+dbt run --select fact_sales fact_orders fact_payments fact_reviews
+```
+
+To rebuild the date dimension:
+
+```powershell
+dbt run --select dim_date
 ```
 
 ## 12. Example Warehouse Queries
 
-Run the following queries in SQL Server against `DataWareHouse`.
+Run the following queries in PostgreSQL against the `datawarehouse` database.
 
 ### Sales Summary
 
 ```sql
-USE DataWareHouse;
-GO
-
 SELECT
     COUNT(*) AS order_item_count,
     SUM(item_total_amount) AS total_sales_amount
@@ -415,9 +509,6 @@ FROM analytics.fact_sales;
 ### Orders by Status
 
 ```sql
-USE DataWareHouse;
-GO
-
 SELECT
     order_status,
     COUNT(*) AS order_count
@@ -429,9 +520,6 @@ ORDER BY order_count DESC;
 ### Payments by Type
 
 ```sql
-USE DataWareHouse;
-GO
-
 SELECT
     payment_type,
     COUNT(*) AS payment_count,
@@ -446,34 +534,47 @@ ORDER BY total_payment_value DESC;
 - Actual database credentials must remain outside the repository.
 - `profiles.yml.example` contains placeholder values only.
 - The local `profiles.yml` should not be committed.
-- Generated dbt artifacts, logs, installed packages, and virtual environments are excluded through `.gitignore`.
-- Source data and warehouse database contents are managed in SQL Server, not stored as generated database files in this repository.
+- Generated dbt artifacts, logs, installed packages, and virtual environments should be excluded through `.gitignore`.
+- Source data and warehouse database contents are managed in PostgreSQL, not stored as generated database files in this repository.
 
 ## 14. Known Limitations
 
 - Incremental fact models use a configured 30-day lookback window.
 - Historical changes outside the lookback window may require a full refresh or a dedicated correction process.
 - Source deletions are not automatically propagated by the configured incremental strategy.
+- Incremental behavior has not yet been independently validated through a documented second-run test.
 - The project expects the prepared source tables to exist before dbt execution.
+- The date dimension covers the minimum and maximum dates derived from the source event dates; it is not necessarily a full calendar covering every day of the first and last calendar years.
 
 ## 15. Final Project Status
 
-The dbt transformation layer has been successfully built and validated in the dedicated `DataWareHouse` database.
+The Olist Data Warehouse transformation layer has been successfully implemented and validated using PostgreSQL and dbt.
 
-Final verified results:
+### Verified Results
 
-- 19 dbt models created.
-- 9 staging views in `DataWareHouse.staging`.
-- 6 dimension tables in `DataWareHouse.analytics`.
-- 4 fact tables in `DataWareHouse.analytics`.
-- 105 data tests passed.
-- 0 build errors.
-- 0 duplicate fact-grain groups.
-- All 10 warehouse table row counts verified.
-- Old duplicate staging views removed from `DataWareHouse.analytics`.
+- 19 dbt models successfully executed.
+- 9 staging views created in `datawarehouse.staging`.
+- 6 dimension tables created in `datawarehouse.analytics`.
+- 4 fact tables created in `datawarehouse.analytics`.
+- All 113 configured data quality tests passed in the latest test execution.
+- 0 test failures.
+- 0 warnings.
+- 0 skipped tests.
+- All 10 warehouse table row counts verified in PostgreSQL.
+- Fact table grain validation completed with no duplicate groups.
+- The `dim_date` model was successfully rebuilt with enhanced calendar attributes.
+- Month and quarter boundary indicators were checked and returned expected results.
+- dbt project parsing completed successfully.
 
-**Source database:** `OlistDB.dbo`
+### Documentation
 
-**Staging schema:** `DataWareHouse.staging`
+dbt documentation was successfully generated using `dbt docs generate`, producing the project catalog at `target/catalog.json`.
 
-**Analytics schema:** `DataWareHouse.analytics`
+### Database Architecture
+
+- **Database:** `datawarehouse`
+- **Source Schema:** `dbo`
+- **Staging Schema:** `staging`
+- **Analytics Schema:** `analytics`
+
+**Overall Status:** Successfully implemented, executed, and validated.

@@ -1,0 +1,8 @@
+[project]
+name = "olist-dbt"
+version = "1.0.0"
+requires-python = ">=3.14"
+dependencies = [
+    "dbt-core>=1.12.6",
+    "dbt-postgres>=1.11.0",
+]
