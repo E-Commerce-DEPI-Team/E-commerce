@@ -33,12 +33,44 @@ jobs:
       - name: Lint (ruff)
         run: ruff check .
 
-      - name: Pytest (skipped if no tests yet)
+      - name: Pytest (data validation)
+        shell: bash
         run: |
-          if [ -d tests ]; then
+          required_files=(
+            data/raw/olist_customers_dataset.csv
+            data/raw/olist_geolocation_dataset.csv
+            data/raw/olist_orders_dataset.csv
+            data/raw/olist_order_items_dataset.csv
+            data/raw/olist_order_payments_dataset.csv
+            data/raw/olist_order_reviews_dataset.csv
+            data/raw/olist_products_dataset.csv
+            data/raw/olist_sellers_dataset.csv
+            data/raw/product_category_name_translation.csv
+            data/staging/olist_customers_staging.csv
+            data/staging/olist_geolocation_staging.csv
+            data/staging/olist_orders_staging.csv
+            data/staging/olist_order_items_staging.csv
+            data/staging/olist_order_payments_staging.csv
+            data/staging/olist_order_reviews_staging.csv
+            data/staging/olist_products_staging.csv
+            data/staging/olist_sellers_staging.csv
+            data/staging/olist_category_translation_staging.csv
+          )
+
+          missing=0
+
+          for file in "${required_files[@]}"; do
+            if [ ! -f "$file" ]; then
+              echo "Missing dataset: $file"
+              missing=1
+            fi
+          done
+
+          if [ "$missing" -eq 0 ]; then
+            echo "All datasets are available. Running data quality tests..."
             pytest -q tests/
           else
-            echo "No tests/ folder yet, skipping"
+            echo "::notice::Data quality tests were not executed because Olist CSV datasets are not available in GitHub Actions."
           fi
 
       - name: dbt parse
