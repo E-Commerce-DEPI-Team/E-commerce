@@ -1,13 +1,16 @@
+
 import sys
 from datetime import datetime, timedelta
+
 from airflow import DAG
 from airflow.operators.bash import BashOperator
 from airflow.operators.email import EmailOperator
 from airflow.operators.python import PythonOperator
 from airflow.sensors.filesystem import FileSensor
 from airflow.utils.email import send_email
+
 sys.path.insert(0, "/opt/airflow/src")
-from load_olist_to_postgres import main  # noqa: E402
+from load_olist_to_postgres import main
 
 
 def failure_email(context):
@@ -130,3 +133,4 @@ with DAG(
 
     file_sensors >> load_olist_data
     load_olist_data >> dbt_deps >> dbt_run >> dbt_test >> success_email
+    
